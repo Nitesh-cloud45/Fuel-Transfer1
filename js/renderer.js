@@ -187,7 +187,7 @@ export class Renderer {
     ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
     ctx.font = '500 13px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillText(
-      'W/↑ Thrust  •  S/↓ Reverse  •  A/D Rotate  •  E Safe Disconnect  •  R Restart',
+      'W/↑ Thrust  •  S/↓ Reverse  •  A/D Rotate  •  E Disconnect  •  L Levels  •  R Restart',
       WIDTH / 2,
       HEIGHT - 14
     );
@@ -238,11 +238,95 @@ export class Renderer {
     ctx.font = '600 15px ui-monospace, SFMono-Regular, Menlo, monospace';
     const prompt =
       outcome === 'level_clear'
-        ? 'Press Enter / N for Next Level   •   R to Replay'
+        ? 'Enter / N Next Level  •  R Replay  •  L Levels'
         : outcome === 'victory'
-          ? 'Press Enter / R to Play Campaign Again'
-          : 'Press R or Enter to Restart Level';
+          ? 'Enter Replay Campaign  •  L Select Level'
+          : 'R / Enter Restart Level  •  L Levels';
     ctx.fillText(prompt, WIDTH / 2, cy + 158);
+
+    ctx.restore();
+  }
+
+  /**
+   * Draws the campaign level select overlay showing unlocked and completed levels.
+   * @param {Array<{ id: number, name: string, receivers: Array<object> }>} levels
+   * @param {import('./progress.js').ProgressManager} progress
+   * @param {number} currentLevelIndex
+   */
+  drawLevelSelect(levels, progress, currentLevelIndex) {
+    const { ctx } = this;
+    const { WIDTH, HEIGHT } = CONFIG;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    const panelW = 680;
+    const panelH = 360;
+    const px = (WIDTH - panelW) / 2;
+    const py = (HEIGHT - panelH) / 2;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(px, py, panelW, panelH, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 28px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillText('CAMPAIGN LEVELS', WIDTH / 2, py + 48);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '400 14px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillText(
+      `UNLOCKED: ${progress.getUnlockedCount()} / ${levels.length}   •   Press 1-${levels.length} to Launch   •   L to Close`,
+      WIDTH / 2,
+      py + 82
+    );
+
+    const rowStartY = py + 118;
+    const rowH = 42;
+    levels.forEach((level, idx) => {
+      const y = rowStartY + idx * (rowH + 6);
+      const unlocked = progress.isUnlocked(level.id);
+      const completed = progress.isCompleted(level.id);
+      const isCurrent = idx === currentLevelIndex;
+
+      ctx.fillStyle = isCurrent
+        ? 'rgba(56, 189, 248, 0.18)'
+        : unlocked
+          ? 'rgba(30, 41, 59, 0.85)'
+          : 'rgba(15, 23, 42, 0.6)';
+      ctx.strokeStyle = isCurrent ? '#38bdf8' : completed ? '#22c55e' : '#334155';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(px + 38, y, panelW - 76, rowH, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = unlocked ? '#f8fafc' : '#64748b';
+      ctx.font = '600 15px system-ui, -apple-system, "Segoe UI", sans-serif';
+      const dualTag = level.receivers.length > 1 ? ' [DUAL RESCUE]' : '';
+      ctx.fillText(`${level.id}.  ${level.name}${dualTag}`, px + 56, y + rowH / 2);
+
+      ctx.textAlign = 'right';
+      ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+      if (completed) {
+        ctx.fillStyle = '#22c55e';
+        ctx.fillText('COMPLETED', px + panelW - 56, y + rowH / 2);
+      } else if (unlocked) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('UNLOCKED', px + panelW - 56, y + rowH / 2);
+      } else {
+        ctx.fillStyle = '#64748b';
+        ctx.fillText('LOCKED', px + panelW - 56, y + rowH / 2);
+      }
+    });
 
     ctx.restore();
   }

@@ -2,6 +2,7 @@ import { CONFIG } from './config.js';
 import { InputHandler } from './input.js';
 import { Renderer } from './renderer.js';
 import { LEVELS } from './levels.js';
+import { ProgressManager } from './progress.js';
 import { SpaceBackground } from './entities/spaceBackground.js';
 import { FuelShip } from './entities/fuelShip.js';
 import { ReceiverShip } from './entities/receiverShip.js';
@@ -26,8 +27,10 @@ export class Game {
     this.input = new InputHandler(canvas);
     this.renderer = new Renderer(this.ctx);
     this.background = new SpaceBackground();
+    this.progress = new ProgressManager(LEVELS.length);
 
-    this.levelIndex = 0;
+    this.levelIndex = this.progress.getLastLevelIndex();
+    this.showLevelSelect = false;
     this.fuelShip = new FuelShip(210, CONFIG.HEIGHT / 2);
     this.receivers = [];
     this.obstacles = [];
@@ -57,10 +60,11 @@ export class Game {
     this._running = false;
     this._restartPressed = false;
     this._nextPressed = false;
+    this._levelSelectPressed = false;
     this._disconnectCooldown = 0;
 
     this._loop = this._loop.bind(this);
-    this.loadLevel(0);
+    this.loadLevel(this.levelIndex);
   }
 
   /**
@@ -68,8 +72,17 @@ export class Game {
    * @param {number} index
    */
   loadLevel(index) {
-    this.levelIndex = Math.max(0, Math.min(LEVELS.length - 1, index));
-    const level = LEVELS[this.levelIndex];
+    const safeIndex = Math.max(0, Math.min(LEVELS.length - 1, index));
+    const level = LEVELS[safeIndex];
+    if (!this.progress.isUnlocked(level.id)) {
+      this.statusMessage = `LEVEL ${level.id} IS LOCKED`;
+      this.statusTimer = 1.6;
+      return;
+    }
+
+    this.levelIndex = safeIndex;
+    this.progress.setLastLevel(safeIndex);
+    this.showLevelSelect = false;
 
     this.fuelShip.reset(level.playerStart.x, level.playerStart.y, level.playerFuel);
     this.receivers = level.receivers.map((r) => {
@@ -151,6 +164,27 @@ export class Game {
     }
     if (this.fuelShip.destroyed && this.explosionTimer < 1) {
       this.explosionTimer = Math.min(1, this.explosionTimer + dt * 1.4);
+    }
+
+    // Toggle level select overlay with L
+    const wantLevelSelect = this.input.isKeyDown('KeyL');
+    if (wantLevelSelect && !this._levelSelectPressed) {
+      this._levelSelectPressed = true;
+      this.showLevelSelect = !this.showLevelSelect;
+      return;
+    }
+    if (!wantLevelSelect) this._levelSelectPressed = false;
+
+    // Quick jump to unlocked level with keys 1-5 while level select is open
+    if (this.showLevelSelect) {
+      for (let i = 0; i < LEVELS.length; i += 1) {
+        if (this.input.isKeyDown(`Digit${i + 1}`) && this.progress.isUnlocked(LEVELS[i].id)) {
+          this.loadLevel(i);
+          return;
+        }
+      }
+      this.background.update(dt);
+      return;
     }
 
     // Restart / next level shortcuts
@@ -286,10 +320,11 @@ export class Game {
     const allFueled = this.receivers.every((r) => r.fuel >= 0.999);
     if (allFueled) {
       for (const r of this.receivers) r.fuel = 1;
+      this.progress.markCompleted(level.id);
       if (this.levelIndex < LEVELS.length - 1) {
         this.state = 'level_clear';
         this.endTitle = `LEVEL ${level.id} COMPLETE`;
-        this.endReason = `${level.name} cleared! All target ships refueled.`;
+        this.endReason = `${level.name} cleared! Level ${level.id + 1} unlocked.`;
       } else {
         this.state = 'victory';
         this.endTitle = 'CAMPAIGN COMPLETE';
@@ -371,7 +406,9 @@ export class Game {
       statusMessage: this.statusMessage,
     });
 
-    if (this.state === 'level_clear' || this.state === 'victory' || this.state === 'failed') {
+    if (this.showLevelSelect) {
+      this.renderer.drawLevelSelect(LEVELS, this.progress, this.levelIndex);
+    } else if (this.state === 'level_clear' || this.state === 'victory' || this.state === 'failed') {
       this.renderer.drawEndOverlay(this.state, this.endTitle, this.endReason);
     }
   }
