@@ -1,8 +1,8 @@
 import { CONFIG } from './config.js';
 
 /**
- * Handles canvas rendering for fuel transfer effects, HUD gauges,
- * control hints, and mission status overlays.
+ * Handles canvas rendering for fuel transfer effects, damage flash,
+ * HUD gauges, level badges, and end-state overlays.
  */
 export class Renderer {
   /**
@@ -17,13 +17,15 @@ export class Renderer {
    * @param {{ x: number, y: number }} from
    * @param {{ x: number, y: number }} to
    * @param {number} elapsed
+   * @param {number} stability 0..1
    */
-  drawFuelStream(from, to, elapsed) {
+  drawFuelStream(from, to, elapsed, stability = 1) {
     const { ctx } = this;
+    const isStable = stability > 0.45;
     ctx.save();
 
     // Outer glow
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+    ctx.strokeStyle = isStable ? 'rgba(245, 158, 11, 0.38)' : 'rgba(239, 68, 68, 0.42)';
     ctx.lineWidth = 10;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -32,10 +34,10 @@ export class Renderer {
     ctx.stroke();
 
     // Animated dashed core
-    ctx.strokeStyle = '#fde047';
+    ctx.strokeStyle = isStable ? '#fde047' : '#fca5a5';
     ctx.lineWidth = 4;
     ctx.setLineDash([10, 8]);
-    ctx.lineDashOffset = -elapsed * 120;
+    ctx.lineDashOffset = -elapsed * 130;
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
     ctx.lineTo(to.x, to.y);
@@ -46,16 +48,58 @@ export class Renderer {
   }
 
   /**
-   * Draws fuel, stability, and transfer progress indicators.
+   * Draws a red edge vignette when the player ship takes hull damage.
+   * @param {number} intensity 0..1
+   */
+  drawDamageFlash(intensity) {
+    if (intensity <= 0) return;
+    const { ctx } = this;
+    const { WIDTH, HEIGHT } = CONFIG;
+
+    ctx.save();
+    const grad = ctx.createRadialGradient(
+      WIDTH / 2,
+      HEIGHT / 2,
+      HEIGHT * 0.25,
+      WIDTH / 2,
+      HEIGHT / 2,
+      WIDTH * 0.65
+    );
+    grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+    grad.addColorStop(1, `rgba(239, 68, 68, ${intensity * 0.45})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.restore();
+  }
+
+  /**
+   * Draws a simple expanding explosion ring when the ship is destroyed.
+   * @param {number} x
+   * @param {number} y
+   * @param {number} progress 0..1
+   */
+  drawExplosion(x, y, progress) {
+    const { ctx } = this;
+    const r = 18 + progress * 95;
+    const alpha = Math.max(0, 1 - progress);
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(251, 146, 60, ${alpha})`;
+    ctx.lineWidth = 8 * alpha + 1;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = `rgba(254, 240, 138, ${alpha * 0.65})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /**
+   * Draws hull health, fuel, stability, and mission progress HUD.
    * @param {object} gameState
-   * @param {number} gameState.fps
-   * @param {string} gameState.state
-   * @param {number} gameState.speed
-   * @param {number} gameState.shipFuel
-   * @param {number} gameState.receiverFuel
-   * @param {number} gameState.stability
-   * @param {boolean} gameState.isDockingReady
-   * @param {boolean} gameState.isTransferring
    */
   drawHUD(gameState) {
     const { ctx } = this;
@@ -63,13 +107,13 @@ export class Renderer {
 
     ctx.save();
 
-    // Top-left panel with bars
+    // Top-left panel
     const panelX = 18;
     const panelY = 14;
-    const panelW = 248;
-    const panelH = 92;
+    const panelW = 260;
+    const panelH = 114;
 
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.76)';
     ctx.strokeStyle = 'rgba(100, 116, 139, 0.4)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -77,31 +121,53 @@ export class Renderer {
     ctx.fill();
     ctx.stroke();
 
-    this._drawBar(panelX + 12, panelY + 14, 150, 12, gameState.shipFuel, '#f59e0b', 'SHIP FUEL');
-    this._drawBar(panelX + 12, panelY + 40, 150, 12, gameState.stability, gameState.stability > 0.35 ? '#38bdf8' : '#ef4444', 'STABILITY');
-    this._drawBar(panelX + 12, panelY + 66, 150, 12, gameState.receiverFuel, '#22c55e', 'PROGRESS');
+    const hullColor =
+      gameState.health > 0.5 ? '#22c55e' : gameState.health > 0.25 ? '#f59e0b' : '#ef4444';
+    const stabColor = gameState.stability > 0.45 ? '#38bdf8' : '#ef4444';
 
-    // Top-right status readout
+    this._drawBar(panelX + 12, panelY + 12, 142, 12, gameState.health, hullColor, 'HULL');
+    this._drawBar(panelX + 12, panelY + 37, 142, 12, gameState.shipFuelRatio, '#f59e0b', 'FUEL');
+    this._drawBar(panelX + 12, panelY + 62, 142, 12, gameState.stability, stabColor, 'STABILITY');
+    this._drawBar(panelX + 12, panelY + 87, 142, 12, gameState.progress, '#22c55e', 'PROGRESS');
+
+    // Top-right level & telemetry
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
     ctx.fillStyle = COLORS.textPrimary;
-    ctx.font = '600 14px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText(`STATE: ${gameState.state.toUpperCase()}`, WIDTH - 20, 18);
+    ctx.font = '700 14px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillText(
+      `LEVEL ${gameState.levelId}/${gameState.totalLevels}  —  ${gameState.levelName.toUpperCase()}`,
+      WIDTH - 20,
+      18
+    );
 
     ctx.fillStyle = COLORS.textMuted;
     ctx.font = '500 13px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText(`FPS: ${gameState.fps}  |  SPEED: ${Math.round(gameState.speed || 0)}`, WIDTH - 20, 40);
+    ctx.fillText(
+      `FPS: ${gameState.fps}  |  SPEED: ${Math.round(gameState.speed || 0)}  |  SHIPS: ${gameState.completedReceivers}/${gameState.totalReceivers}`,
+      WIDTH - 20,
+      40
+    );
 
-    // Docking status badge (top center)
-    if (gameState.state === 'playing' && (gameState.isTransferring || gameState.isDockingReady)) {
-      const label = gameState.isTransferring ? 'TRANSFERRING FUEL...' : 'DOCKING ALIGNED — HOLD POSITION';
-      const badgeColor = gameState.isTransferring ? '#f59e0b' : '#22c55e';
+    // Docking / transfer status badge (top center)
+    if (gameState.state === 'playing' && (gameState.isTransferring || gameState.isDockingReady || gameState.statusMessage)) {
+      const label = gameState.statusMessage
+        ? gameState.statusMessage
+        : gameState.isTransferring
+          ? `TRANSFERRING FUEL${gameState.stability < 0.5 ? ' (UNSTABLE!)' : '...'}`
+          : 'DOCKING ALIGNED — HOLD POSITION';
+      const badgeColor = gameState.isTransferring
+        ? gameState.stability < 0.5
+          ? '#ef4444'
+          : '#f59e0b'
+        : '#22c55e';
+
       ctx.font = '600 13px system-ui, -apple-system, "Segoe UI", sans-serif';
       const textW = ctx.measureText(label).width;
       const bw = textW + 28;
       const bx = (WIDTH - bw) / 2;
 
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.strokeStyle = badgeColor;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -118,10 +184,10 @@ export class Renderer {
     // Compact controls hint (bottom center)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.fillStyle = 'rgba(203, 213, 225, 0.75)';
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
     ctx.font = '500 13px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillText(
-      'W/↑ Thrust  •  S/↓ Reverse  •  A/D or ←/→ Rotate  •  R Restart',
+      'W/↑ Thrust  •  S/↓ Reverse  •  A/D Rotate  •  E Safe Disconnect  •  R Restart',
       WIDTH / 2,
       HEIGHT - 14
     );
@@ -130,26 +196,27 @@ export class Renderer {
   }
 
   /**
-   * Draws end-state overlay for mission success or failure.
-   * @param {'success'|'failed'} outcome
+   * Draws end-state overlay for level clear, campaign victory, or failure.
+   * @param {'level_clear'|'victory'|'failed'} outcome
+   * @param {string} title
    * @param {string} reason
    */
-  drawEndOverlay(outcome, reason) {
+  drawEndOverlay(outcome, title, reason) {
     const { ctx } = this;
     const { WIDTH, HEIGHT } = CONFIG;
-    const isSuccess = outcome === 'success';
-    const accent = isSuccess ? '#22c55e' : '#ef4444';
+    const isGood = outcome === 'level_clear' || outcome === 'victory';
+    const accent = isGood ? '#22c55e' : '#ef4444';
 
     ctx.save();
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.68)';
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    const cardW = 460;
-    const cardH = 200;
+    const cardW = 500;
+    const cardH = 210;
     const cx = (WIDTH - cardW) / 2;
     const cy = (HEIGHT - cardH) / 2;
 
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
     ctx.strokeStyle = accent;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -160,8 +227,8 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = accent;
-    ctx.font = '700 34px system-ui, -apple-system, "Segoe UI", sans-serif';
-    ctx.fillText(isSuccess ? 'MISSION COMPLETE' : 'MISSION FAILED', WIDTH / 2, cy + 62);
+    ctx.font = '700 32px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillText(title, WIDTH / 2, cy + 60);
 
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '400 17px system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -169,7 +236,13 @@ export class Renderer {
 
     ctx.fillStyle = '#f8fafc';
     ctx.font = '600 15px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText('Press R or Enter to Restart', WIDTH / 2, cy + 154);
+    const prompt =
+      outcome === 'level_clear'
+        ? 'Press Enter / N for Next Level   •   R to Replay'
+        : outcome === 'victory'
+          ? 'Press Enter / R to Play Campaign Again'
+          : 'Press R or Enter to Restart Level';
+    ctx.fillText(prompt, WIDTH / 2, cy + 158);
 
     ctx.restore();
   }

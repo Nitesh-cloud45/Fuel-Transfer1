@@ -17,8 +17,12 @@ export class FuelShip {
     this.angle = 0; // Radians; 0 points right toward the receiving ship
     this.angularVelocity = 0;
     this.radius = 48; // Approximate collision/boundary radius
-    this.fuel = 1.0; // 0..1
+    this.maxFuel = 1.0;
+    this.fuel = 1.0; // 0..maxFuel
+    this.health = 1.0; // 0..1 (25% damage per hit)
     this.stability = 1.0; // 0..1
+    this.damageCooldown = 0; // Seconds of invulnerability after hit
+    this.destroyed = false;
 
     // Movement tuning
     this.thrustPower = 380; // px/s^2 forward acceleration
@@ -52,16 +56,21 @@ export class FuelShip {
    * Resets ship to starting state.
    * @param {number} x
    * @param {number} y
+   * @param {number} [maxFuel=1.0]
    */
-  reset(x, y) {
+  reset(x, y, maxFuel = 1.0) {
     this.x = x;
     this.y = y;
     this.vx = 0;
     this.vy = 0;
     this.angle = 0;
     this.angularVelocity = 0;
-    this.fuel = 1.0;
+    this.maxFuel = maxFuel;
+    this.fuel = maxFuel;
+    this.health = 1.0;
     this.stability = 1.0;
+    this.damageCooldown = 0;
+    this.destroyed = false;
     this.thrustingForward = false;
     this.thrustingReverse = false;
     this.turningLeft = false;
@@ -69,10 +78,31 @@ export class FuelShip {
   }
 
   /**
+   * Applies hull damage if collision cooldown has elapsed.
+   * Returns true if damage was applied.
+   * @param {number} [amount=0.25]
+   * @returns {boolean}
+   */
+  applyDamage(amount = 0.25) {
+    if (this.damageCooldown > 0 || this.destroyed) return false;
+    this.health = Math.max(0, this.health - amount);
+    this.damageCooldown = 0.8;
+    if (this.health <= 0) {
+      this.health = 0;
+      this.destroyed = true;
+    }
+    return true;
+  }
+
+  /**
    * @param {number} dt Delta time in seconds.
    * @param {import('../input.js').InputHandler} input
    */
   update(dt, input) {
+    if (this.damageCooldown > 0) {
+      this.damageCooldown = Math.max(0, this.damageCooldown - dt);
+    }
+
     const forward = input.isKeyDown('KeyW') || input.isKeyDown('ArrowUp');
     const reverse = input.isKeyDown('KeyS') || input.isKeyDown('ArrowDown');
     const left = input.isKeyDown('KeyA') || input.isKeyDown('ArrowLeft');
@@ -193,6 +223,11 @@ export class FuelShip {
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
 
+    // Blink softly during damage cooldown
+    if (this.damageCooldown > 0 && Math.floor(this.damageCooldown * 14) % 2 === 0) {
+      ctx.globalAlpha = 0.52;
+    }
+
     // Main rear thruster flame (stronger when accelerating forward)
     if (this.thrustingForward) {
       const flame = ctx.createRadialGradient(-68, 0, 4, -96, 0, 44 * pulse);
@@ -306,8 +341,9 @@ export class FuelShip {
     ctx.fill();
     ctx.stroke();
 
-    // Amber fuel level inside pod
-    const fillW = Math.max(0, (w - 8) * this.fuel);
+    // Amber fuel level inside pod (normalized against maxFuel)
+    const ratio = this.maxFuel > 0 ? Math.max(0, Math.min(1, this.fuel / this.maxFuel)) : 0;
+    const fillW = (w - 8) * ratio;
     ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
     ctx.roundRect(x + 4, y + 4, fillW, h - 8, 5);
