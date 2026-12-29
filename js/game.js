@@ -1,6 +1,9 @@
 import { CONFIG } from './config.js';
 import { InputHandler } from './input.js';
 import { Renderer } from './renderer.js';
+import { SpaceBackground } from './entities/spaceBackground.js';
+import { FuelShip } from './entities/fuelShip.js';
+import { ReceiverShip } from './entities/receiverShip.js';
 
 /**
  * Core game controller managing the animation loop and game state.
@@ -19,6 +22,11 @@ export class Game {
 
     this.input = new InputHandler(canvas);
     this.renderer = new Renderer(this.ctx);
+
+    // Phase 2 scene entities
+    this.background = new SpaceBackground();
+    this.fuelShip = new FuelShip(320, CONFIG.HEIGHT / 2);
+    this.receiverShip = new ReceiverShip(940, CONFIG.HEIGHT / 2);
 
     this.state = 'ready';
     this.elapsed = 0;
@@ -84,15 +92,20 @@ export class Game {
       this._frameCount = 0;
       this._fpsTimer = 0;
     }
+
+    this.background.update(dt);
+    this.fuelShip.update(this.elapsed);
+    this.receiverShip.update(this.elapsed);
   }
 
   /**
    * Draws the current frame.
    */
   render() {
-    this.renderer.clear();
-    this.renderer.drawReadyScreen({
-      elapsed: this.elapsed,
+    this.background.draw(this.ctx, this.elapsed);
+    this.fuelShip.draw(this.ctx, this.elapsed);
+    this.receiverShip.draw(this.ctx, this.elapsed);
+    this.renderer.drawHUD({
       fps: this.fps,
       state: this.state,
     });
