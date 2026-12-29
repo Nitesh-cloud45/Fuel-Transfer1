@@ -108,4 +108,12 @@ export class ProgressManager {
   getUnlockedCount() {
     return this.data.unlockedLevel;
   }
+
+  /**
+   * Resets campaign progression back to level 1.
+   */
+  resetAll() {
+    this.data = this._defaultData();
+    this._save();
+  }
 }

@@ -182,15 +182,17 @@ export class Renderer {
     }
 
     // Compact controls hint (bottom center)
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
-    ctx.font = '500 13px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText(
-      'W/↑ Thrust  •  S/↓ Reverse  •  A/D Rotate  •  E Disconnect  •  L Levels  •  R Restart',
-      WIDTH / 2,
-      HEIGHT - 14
-    );
+    if (gameState.showHints !== false) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
+      ctx.font = '500 13px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillText(
+        'W/↑ Thrust  •  S/↓ Reverse  •  A/D Rotate  •  E Disconnect  •  L Levels  •  R Restart  •  Esc Menu',
+        WIDTH / 2,
+        HEIGHT - 14
+      );
+    }
 
     ctx.restore();
   }

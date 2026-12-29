@@ -31,6 +31,11 @@ export class Game {
 
     this.levelIndex = this.progress.getLastLevelIndex();
     this.showLevelSelect = false;
+    this.settings = {
+      screenShake: true,
+      showHints: true,
+    };
+    this.onOpenMenu = null;
     this.fuelShip = new FuelShip(210, CONFIG.HEIGHT / 2);
     this.receivers = [];
     this.obstacles = [];
@@ -65,6 +70,26 @@ export class Game {
 
     this._loop = this._loop.bind(this);
     this.loadLevel(this.levelIndex);
+    this.state = 'menu';
+  }
+
+  /**
+   * Starts playing from the current or specified level index.
+   * @param {number} [index]
+   */
+  playLevel(index = this.levelIndex) {
+    this.loadLevel(index);
+  }
+
+  /**
+   * Pauses gameplay and returns to the main menu overlay.
+   */
+  returnToMenu() {
+    this.state = 'menu';
+    this.showLevelSelect = false;
+    if (typeof this.onOpenMenu === 'function') {
+      this.onOpenMenu();
+    }
   }
 
   /**
@@ -164,6 +189,19 @@ export class Game {
     }
     if (this.fuelShip.destroyed && this.explosionTimer < 1) {
       this.explosionTimer = Math.min(1, this.explosionTimer + dt * 1.4);
+    }
+
+    if (this.state === 'menu') {
+      this.background.update(dt);
+      for (const r of this.receivers) r.update(this.elapsed);
+      for (const obs of this.obstacles) obs.update(dt, this.elapsed);
+      return;
+    }
+
+    // Return to main menu with Escape or M
+    if (this.input.isKeyDown('Escape') || this.input.isKeyDown('KeyM')) {
+      this.returnToMenu();
+      return;
     }
 
     // Toggle level select overlay with L
@@ -344,7 +382,7 @@ export class Game {
 
     ctx.save();
 
-    if (this.shakeTimer > 0) {
+    if (this.shakeTimer > 0 && this.settings.screenShake) {
       const mag = (this.shakeTimer / 0.22) * 7;
       ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
     }
@@ -388,23 +426,26 @@ export class Game {
       this.receivers.reduce((sum, r) => sum + r.fuel, 0) / Math.max(1, this.receivers.length);
     const completedReceivers = this.receivers.filter((r) => r.fuel >= 0.999).length;
 
-    this.renderer.drawHUD({
-      fps: this.fps,
-      state: this.state,
-      speed: Math.hypot(this.fuelShip.vx, this.fuelShip.vy),
-      health: this.fuelShip.health,
-      shipFuelRatio: this.fuelShip.maxFuel > 0 ? this.fuelShip.fuel / this.fuelShip.maxFuel : 0,
-      stability: this.transferStability,
-      progress: totalProgress,
-      levelId: level.id,
-      totalLevels: LEVELS.length,
-      levelName: level.name,
-      completedReceivers,
-      totalReceivers: this.receivers.length,
-      isDockingReady: this.isDockingReady,
-      isTransferring: this.isTransferring,
-      statusMessage: this.statusMessage,
-    });
+    if (this.state !== 'menu') {
+      this.renderer.drawHUD({
+        fps: this.fps,
+        state: this.state,
+        speed: Math.hypot(this.fuelShip.vx, this.fuelShip.vy),
+        health: this.fuelShip.health,
+        shipFuelRatio: this.fuelShip.maxFuel > 0 ? this.fuelShip.fuel / this.fuelShip.maxFuel : 0,
+        stability: this.transferStability,
+        progress: totalProgress,
+        levelId: level.id,
+        totalLevels: LEVELS.length,
+        levelName: level.name,
+        completedReceivers,
+        totalReceivers: this.receivers.length,
+        isDockingReady: this.isDockingReady,
+        isTransferring: this.isTransferring,
+        statusMessage: this.statusMessage,
+        showHints: this.settings.showHints,
+      });
+    }
 
     if (this.showLevelSelect) {
       this.renderer.drawLevelSelect(LEVELS, this.progress, this.levelIndex);

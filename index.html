@@ -8,7 +8,100 @@
 </head>
 <body>
   <div id="game-wrapper">
-    <canvas id="game-canvas" aria-label="Fuel Transfer game screen"></canvas>
+    <div id="stage">
+      <canvas id="game-canvas" aria-label="Fuel Transfer game screen"></canvas>
+
+      <!-- Main Menu Overlay -->
+      <div id="main-menu" class="overlay">
+        <div class="menu-card">
+          <div class="menu-badge">ORBITAL RESCUE MISSION</div>
+          <h1 class="menu-title">FUEL <span>TRANSFER</span></h1>
+          <p class="menu-subtitle">Navigate deep space hazards, align with stranded ships, and complete the transfer.</p>
+
+          <div class="menu-buttons">
+            <button id="btn-play" class="btn btn-primary" type="button">PLAY</button>
+            <button id="btn-levels" class="btn" type="button">LEVELS</button>
+            <button id="btn-tutorial" class="btn" type="button">TUTORIAL</button>
+            <button id="btn-settings" class="btn" type="button">SETTINGS</button>
+          </div>
+
+          <div id="menu-progress-info" class="menu-footer">Campaign Progress: 1 / 5 Unlocked</div>
+        </div>
+      </div>
+
+      <!-- Levels Modal -->
+      <div id="levels-modal" class="overlay hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2>SELECT MISSION</h2>
+            <button id="btn-close-levels" class="btn-icon" type="button" aria-label="Close levels">✕</button>
+          </div>
+          <div id="levels-list" class="levels-list"></div>
+        </div>
+      </div>
+
+      <!-- Tutorial Modal -->
+      <div id="tutorial-modal" class="overlay hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2>HOW TO PLAY</h2>
+            <button id="btn-close-tutorial" class="btn-icon" type="button" aria-label="Close tutorial">✕</button>
+          </div>
+          <div class="tutorial-grid">
+            <div class="tutorial-item">
+              <span class="key-badge">W / ↑</span>
+              <div><strong>Main Thrust</strong> — Accelerate forward along your ship heading.</div>
+            </div>
+            <div class="tutorial-item">
+              <span class="key-badge">S / ↓</span>
+              <div><strong>Reverse</strong> — Brake or drift backward smoothly.</div>
+            </div>
+            <div class="tutorial-item">
+              <span class="key-badge">A / D</span>
+              <div><strong>Rotate</strong> — Turn left or right with arrow keys or A/D.</div>
+            </div>
+            <div class="tutorial-item">
+              <span class="key-badge">E</span>
+              <div><strong>Safe Disconnect</strong> — Detach cleanly while transferring fuel.</div>
+            </div>
+            <div class="tutorial-item">
+              <span class="key-badge">R</span>
+              <div><strong>Restart</strong> — Instantly retry the current mission.</div>
+            </div>
+            <div class="tutorial-item">
+              <span class="key-badge">Esc / M</span>
+              <div><strong>Main Menu</strong> — Return to the menu anytime.</div>
+            </div>
+          </div>
+          <div class="tutorial-tip">
+            Align your amber nose nozzle inside the green dashed docking zone at low speed to transfer fuel. Avoid asteroids, debris, and drones — each hit removes <strong>25% hull</strong>!
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings Modal -->
+      <div id="settings-modal" class="overlay hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2>SETTINGS</h2>
+            <button id="btn-close-settings" class="btn-icon" type="button" aria-label="Close settings">✕</button>
+          </div>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span>Screen Shake on Hit</span>
+              <input id="setting-shake" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>Show Control Hints</span>
+              <input id="setting-hints" type="checkbox" checked />
+            </label>
+          </div>
+          <div class="settings-actions">
+            <button id="btn-reset-progress" class="btn btn-danger" type="button">RESET CAMPAIGN PROGRESS</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="js/main.js"></script>
