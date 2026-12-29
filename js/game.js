@@ -3,6 +3,7 @@ import { InputHandler } from './input.js';
 import { Renderer } from './renderer.js';
 import { LEVELS } from './levels.js';
 import { ProgressManager } from './progress.js';
+import { AudioManager } from './audio.js';
 import { SpaceBackground } from './entities/spaceBackground.js';
 import { FuelShip } from './entities/fuelShip.js';
 import { ReceiverShip } from './entities/receiverShip.js';
@@ -28,6 +29,7 @@ export class Game {
     this.renderer = new Renderer(this.ctx);
     this.background = new SpaceBackground();
     this.progress = new ProgressManager(LEVELS.length);
+    this.audio = new AudioManager();
 
     this.levelIndex = this.progress.getLastLevelIndex();
     this.showLevelSelect = false;
@@ -87,6 +89,7 @@ export class Game {
   returnToMenu() {
     this.state = 'menu';
     this.showLevelSelect = false;
+    this.audio.setThrustActive(false);
     if (typeof this.onOpenMenu === 'function') {
       this.onOpenMenu();
     }
@@ -152,6 +155,7 @@ export class Game {
       this._rafId = null;
     }
     this.input.destroy();
+    this.audio.destroy();
   }
 
   _loop(now) {
@@ -261,6 +265,7 @@ export class Game {
 
     // Player movement
     this.fuelShip.update(dt, this.input);
+    this.audio.setThrustActive(this.fuelShip.thrustingForward || this.fuelShip.thrustingReverse);
     for (const r of this.receivers) {
       this.fuelShip.resolveCollisionWithReceiver(r);
     }
@@ -273,6 +278,7 @@ export class Game {
         if (damaged) {
           this.shakeTimer = 0.22;
           this.damageFlash = 1.0;
+          this.audio.playCollision();
           this.statusMessage = `HULL HIT! -25% (${Math.round(this.fuelShip.health * 100)}% remaining)`;
           this.statusTimer = 1.4;
 
@@ -280,6 +286,8 @@ export class Game {
             this.explosionPos = { x: this.fuelShip.x, y: this.fuelShip.y };
             this.explosionTimer = 0;
             this.state = 'failed';
+            this.audio.setThrustActive(false);
+            this.audio.playFailure();
             this.endTitle = 'SHIP DESTROYED';
             this.endReason = 'Hull integrity reached 0% from obstacle collisions.';
             return;
@@ -318,6 +326,7 @@ export class Game {
     );
     const shipSpeed = Math.hypot(this.fuelShip.vx, this.fuelShip.vy);
 
+    const wasDockingReady = this.isDockingReady;
     // Docking & alignment detection
     this.isDockingReady =
       this._disconnectCooldown <= 0 &&
@@ -326,10 +335,15 @@ export class Game {
       angleDiff < 0.65 &&
       shipSpeed < 125;
 
+    if (this.isDockingReady && !wasDockingReady) {
+      this.audio.playDockChime();
+    }
+
     this.isTransferring =
       this.isDockingReady && this.fuelShip.fuel > 0 && bestReceiver.fuel < 1;
 
     if (this.isTransferring && bestReceiver) {
+      this.audio.tickTransferSound(dt);
       // Soft tether & damping to prevent unsafe accidental disconnection
       this.fuelShip.vx *= Math.exp(-3.5 * dt);
       this.fuelShip.vy *= Math.exp(-3.5 * dt);
@@ -359,6 +373,8 @@ export class Game {
     if (allFueled) {
       for (const r of this.receivers) r.fuel = 1;
       this.progress.markCompleted(level.id);
+      this.audio.setThrustActive(false);
+      this.audio.playVictory();
       if (this.levelIndex < LEVELS.length - 1) {
         this.state = 'level_clear';
         this.endTitle = `LEVEL ${level.id} COMPLETE`;
@@ -371,6 +387,8 @@ export class Game {
     } else if (this.fuelShip.fuel <= 0 && !this.isTransferring) {
       this.fuelShip.fuel = 0;
       this.state = 'failed';
+      this.audio.setThrustActive(false);
+      this.audio.playFailure();
       this.endTitle = 'OUT OF FUEL';
       this.endReason = 'Fuel tank depleted before refueling all target ships.';
     }

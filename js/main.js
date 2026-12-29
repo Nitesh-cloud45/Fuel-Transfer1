@@ -38,7 +38,11 @@ function bindMenuUI(game) {
   const btnCloseLevels = document.getElementById('btn-close-levels');
   const btnCloseTutorial = document.getElementById('btn-close-tutorial');
   const btnCloseSettings = document.getElementById('btn-close-settings');
+  const btnTryTutorial = document.getElementById('btn-try-tutorial');
 
+  const settingSfx = document.getElementById('setting-sfx');
+  const settingMusic = document.getElementById('setting-music');
+  const settingVolume = document.getElementById('setting-volume');
   const settingShake = document.getElementById('setting-shake');
   const settingHints = document.getElementById('setting-hints');
   const btnResetProgress = document.getElementById('btn-reset-progress');
@@ -89,8 +93,17 @@ function bindMenuUI(game) {
   game.onOpenMenu = showMainMenu;
 
   btnPlay?.addEventListener('click', () => {
+    game.audio.unlock();
     hideAll();
     game.playLevel(game.progress.getLastLevelIndex());
+  });
+
+  btnTryTutorial?.addEventListener('click', () => {
+    game.audio.unlock();
+    game.settings.showHints = true;
+    if (settingHints) settingHints.checked = true;
+    hideAll();
+    game.playLevel(0);
   });
 
   btnLevels?.addEventListener('click', () => {
@@ -112,6 +125,21 @@ function bindMenuUI(game) {
   btnCloseLevels?.addEventListener('click', showMainMenu);
   btnCloseTutorial?.addEventListener('click', showMainMenu);
   btnCloseSettings?.addEventListener('click', showMainMenu);
+
+  settingSfx?.addEventListener('change', (e) => {
+    game.audio.unlock();
+    game.audio.setSfxEnabled(e.target.checked);
+  });
+
+  settingMusic?.addEventListener('change', (e) => {
+    game.audio.unlock();
+    game.audio.setMusicEnabled(e.target.checked);
+  });
+
+  settingVolume?.addEventListener('input', (e) => {
+    game.audio.unlock();
+    game.audio.setVolume(Number(e.target.value) / 100);
+  });
 
   settingShake?.addEventListener('change', (e) => {
     game.settings.screenShake = e.target.checked;
