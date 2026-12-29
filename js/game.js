@@ -94,7 +94,8 @@ export class Game {
     }
 
     this.background.update(dt);
-    this.fuelShip.update(this.elapsed);
+    this.fuelShip.update(dt, this.input);
+    this.fuelShip.resolveCollisionWithReceiver(this.receiverShip);
     this.receiverShip.update(this.elapsed);
   }
 
@@ -108,6 +109,7 @@ export class Game {
     this.renderer.drawHUD({
       fps: this.fps,
       state: this.state,
+      speed: Math.hypot(this.fuelShip.vx, this.fuelShip.vy),
     });
   }
 }

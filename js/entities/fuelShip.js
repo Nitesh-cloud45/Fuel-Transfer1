@@ -1,5 +1,8 @@
+import { CONFIG } from '../config.js';
+
 /**
- * Player-controlled fuel tanker spacecraft.
+ * Player-controlled fuel tanker spacecraft with momentum, rotation,
+ * forward/reverse thrust, drifting, and boundary handling.
  */
 export class FuelShip {
   /**
@@ -7,19 +10,144 @@ export class FuelShip {
    * @param {number} y
    */
   constructor(x, y) {
-    this.baseX = x;
-    this.baseY = y;
     this.x = x;
     this.y = y;
+    this.vx = 0;
+    this.vy = 0;
+    this.angle = 0; // Radians; 0 points right toward the receiving ship
+    this.angularVelocity = 0;
+    this.radius = 48; // Approximate collision/boundary radius
     this.fuel = 1.0; // 0..1
+
+    // Movement tuning
+    this.thrustPower = 380; // px/s^2 forward acceleration
+    this.reversePower = 230; // px/s^2 reverse acceleration
+    this.rotationAccel = 9.5; // rad/s^2
+    this.maxAngularSpeed = 3.2; // rad/s
+    this.maxSpeed = 360; // px/s
+    this.linearDrag = 0.65; // Gentle space drift damping
+    this.angularDrag = 4.2; // Smooth rotational damping
+
+    // Active thruster states for visual feedback
+    this.thrustingForward = false;
+    this.thrustingReverse = false;
+    this.turningLeft = false;
+    this.turningRight = false;
   }
 
   /**
-   * @param {number} elapsed Total elapsed time in seconds.
+   * Updates ship physics from input state.
+   * @param {number} dt Delta time in seconds.
+   * @param {import('../input.js').InputHandler} input
    */
-  update(elapsed) {
-    // Gentle idle hover motion
-    this.y = this.baseY + Math.sin(elapsed * 2.0) * 6;
+  update(dt, input) {
+    const forward = input.isKeyDown('KeyW') || input.isKeyDown('ArrowUp');
+    const reverse = input.isKeyDown('KeyS') || input.isKeyDown('ArrowDown');
+    const left = input.isKeyDown('KeyA') || input.isKeyDown('ArrowLeft');
+    const right = input.isKeyDown('KeyD') || input.isKeyDown('ArrowRight');
+
+    this.thrustingForward = forward;
+    this.thrustingReverse = reverse;
+    this.turningLeft = left;
+    this.turningRight = right;
+
+    // Rotation control with angular momentum
+    if (left) {
+      this.angularVelocity -= this.rotationAccel * dt;
+    }
+    if (right) {
+      this.angularVelocity += this.rotationAccel * dt;
+    }
+
+    // Apply rotational damping and clamp
+    this.angularVelocity *= Math.max(0, 1 - this.angularDrag * dt);
+    this.angularVelocity = Math.max(
+      -this.maxAngularSpeed,
+      Math.min(this.maxAngularSpeed, this.angularVelocity)
+    );
+    this.angle += this.angularVelocity * dt;
+
+    // Forward & reverse acceleration along ship heading
+    const cos = Math.cos(this.angle);
+    const sin = Math.sin(this.angle);
+
+    if (forward) {
+      this.vx += cos * this.thrustPower * dt;
+      this.vy += sin * this.thrustPower * dt;
+    }
+    if (reverse) {
+      this.vx -= cos * this.reversePower * dt;
+      this.vy -= sin * this.reversePower * dt;
+    }
+
+    // Gentle drift drag so the ship glides naturally
+    const dragFactor = Math.exp(-this.linearDrag * dt);
+    this.vx *= dragFactor;
+    this.vy *= dragFactor;
+
+    // Clamp max speed
+    const speed = Math.hypot(this.vx, this.vy);
+    if (speed > this.maxSpeed) {
+      const scale = this.maxSpeed / speed;
+      this.vx *= scale;
+      this.vy *= scale;
+    }
+
+    // Integrate position
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+
+    // Keep ship inside screen boundaries
+    this._applyScreenBoundaries();
+  }
+
+  _applyScreenBoundaries() {
+    const pad = this.radius + 10;
+    const minX = pad;
+    const maxX = CONFIG.WIDTH - pad;
+    const minY = pad;
+    const maxY = CONFIG.HEIGHT - pad;
+
+    if (this.x < minX) {
+      this.x = minX;
+      if (this.vx < 0) this.vx *= -0.3;
+    } else if (this.x > maxX) {
+      this.x = maxX;
+      if (this.vx > 0) this.vx *= -0.3;
+    }
+
+    if (this.y < minY) {
+      this.y = minY;
+      if (this.vy < 0) this.vy *= -0.3;
+    } else if (this.y > maxY) {
+      this.y = maxY;
+      if (this.vy > 0) this.vy *= -0.3;
+    }
+  }
+
+  /**
+   * Prevents the player ship from overlapping the receiving ship.
+   * @param {import('./receiverShip.js').ReceiverShip} receiver
+   */
+  resolveCollisionWithReceiver(receiver) {
+    const dx = this.x - receiver.x;
+    const dy = this.y - receiver.y;
+    const dist = Math.hypot(dx, dy);
+    const minDist = this.radius + 58;
+
+    if (dist > 0 && dist < minDist) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const overlap = minDist - dist;
+      this.x += nx * overlap;
+      this.y += ny * overlap;
+
+      const dot = this.vx * nx + this.vy * ny;
+      if (dot < 0) {
+        this.vx -= 1.25 * dot * nx;
+        this.vy -= 1.25 * dot * ny;
+      }
+    }
   }
 
   /**
@@ -27,20 +155,55 @@ export class FuelShip {
    * @param {number} elapsed
    */
   draw(ctx, elapsed) {
-    const pulse = 0.75 + 0.25 * Math.sin(elapsed * 14);
+    const pulse = 0.8 + 0.2 * Math.sin(elapsed * 24);
 
     ctx.save();
     ctx.translate(this.x, this.y);
+    ctx.rotate(this.angle);
 
-    // Thruster flame glow (rear / left side)
-    const flame = ctx.createRadialGradient(-68, 0, 4, -84, 0, 32 * pulse);
-    flame.addColorStop(0, 'rgba(56, 189, 248, 0.95)');
-    flame.addColorStop(0.5, 'rgba(14, 165, 233, 0.45)');
-    flame.addColorStop(1, 'rgba(14, 165, 233, 0)');
-    ctx.fillStyle = flame;
-    ctx.beginPath();
-    ctx.ellipse(-78, 0, 26 * pulse, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Main rear thruster flame (stronger when accelerating forward)
+    if (this.thrustingForward) {
+      const flame = ctx.createRadialGradient(-68, 0, 4, -96, 0, 44 * pulse);
+      flame.addColorStop(0, 'rgba(224, 242, 254, 0.98)');
+      flame.addColorStop(0.35, 'rgba(56, 189, 248, 0.9)');
+      flame.addColorStop(1, 'rgba(14, 165, 233, 0)');
+      ctx.fillStyle = flame;
+      ctx.beginPath();
+      ctx.ellipse(-92, 0, 42 * pulse, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Subtle idle glow
+      const idle = ctx.createRadialGradient(-68, 0, 2, -76, 0, 18 * pulse);
+      idle.addColorStop(0, 'rgba(56, 189, 248, 0.65)');
+      idle.addColorStop(1, 'rgba(14, 165, 233, 0)');
+      ctx.fillStyle = idle;
+      ctx.beginPath();
+      ctx.ellipse(-74, 0, 14 * pulse, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Reverse thruster jets (front top & bottom)
+    if (this.thrustingReverse) {
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(58, -14, 14 * pulse, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(58, 14, 14 * pulse, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // RCS turning puffs
+    if (this.turningLeft) {
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.7)';
+      ctx.beginPath();
+      ctx.ellipse(36, 22, 4, 9 * pulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (this.turningRight) {
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.7)';
+      ctx.beginPath();
+      ctx.ellipse(36, -22, 4, 9 * pulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Rear thruster nozzle
     ctx.fillStyle = '#334155';
@@ -82,7 +245,7 @@ export class FuelShip {
     ctx.fill();
     ctx.stroke();
 
-    // Fuel transfer nozzle (front / right)
+    // Fuel transfer nozzle (front)
     ctx.fillStyle = '#64748b';
     ctx.fillRect(58, -4, 18, 8);
     ctx.fillStyle = '#fbbf24';
@@ -90,13 +253,15 @@ export class FuelShip {
     ctx.arc(76, 0, 5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Label below ship
+    ctx.restore();
+
+    // Unrotated label beneath ship
+    ctx.save();
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '600 13px system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillText('FUEL SHIP', 0, 44);
-
+    ctx.fillText('FUEL SHIP', this.x, this.y + 48);
     ctx.restore();
   }
 
