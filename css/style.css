@@ -160,6 +160,13 @@ body {
   transform: translateY(0);
 }
 
+.btn:focus-visible,
+.btn-icon:focus-visible,
+.level-row:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
 .btn-primary {
   background: linear-gradient(135deg, #f59e0b, #ea580c);
   border-color: #fbbf24;

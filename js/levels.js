@@ -1,6 +1,7 @@
 /**
  * Five-level campaign definitions for Fuel Transfer.
  * Levels 4 and 5 feature dual rescue missions (2 receiving spacecraft).
+ * Fuel reserves intentionally exceed target requirements for fair balancing.
  */
 export const LEVELS = [
   {

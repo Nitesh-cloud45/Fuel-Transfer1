@@ -1,5 +1,6 @@
 /**
  * Central configuration for the Fuel Transfer game.
+ * Logical resolution stays fixed at 1280x720 and scales cleanly for HiDPI displays.
  */
 export const CONFIG = Object.freeze({
   // Logical canvas resolution (scaled cleanly with DPR & viewport)
