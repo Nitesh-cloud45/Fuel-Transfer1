@@ -86,7 +86,7 @@ export class FuelShip {
   applyDamage(amount = 0.25) {
     if (this.damageCooldown > 0 || this.destroyed) return false;
     this.health = Math.max(0, this.health - amount);
-    this.damageCooldown = 0.8;
+    this.damageCooldown = 1.0;
     if (this.health <= 0) {
       this.health = 0;
       this.destroyed = true;
@@ -223,9 +223,9 @@ export class FuelShip {
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
 
-    // Blink softly during damage cooldown
-    if (this.damageCooldown > 0 && Math.floor(this.damageCooldown * 14) % 2 === 0) {
-      ctx.globalAlpha = 0.52;
+    // Subtle blink during damage cooldown while keeping ship clearly visible
+    if (this.damageCooldown > 0 && Math.floor(this.damageCooldown * 12) % 2 === 0) {
+      ctx.globalAlpha = 0.72;
     }
 
     // Main rear thruster flame (stronger when accelerating forward)
@@ -280,10 +280,10 @@ export class FuelShip {
     this._drawFuelPod(ctx, -38, -32, 64, 18);
     this._drawFuelPod(ctx, -38, 14, 64, 18);
 
-    // Main hull body
-    ctx.fillStyle = '#cbd5e1';
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 2;
+    // Main hull body with crisp high-contrast rim
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(-50, -18);
     ctx.lineTo(28, -18);

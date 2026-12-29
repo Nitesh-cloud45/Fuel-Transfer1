@@ -107,17 +107,20 @@ function bindMenuUI(game) {
   });
 
   btnLevels?.addEventListener('click', () => {
+    game.audio.unlock();
     renderLevelsList();
     hideAll();
     levelsModal?.classList.remove('hidden');
   });
 
   btnTutorial?.addEventListener('click', () => {
+    game.audio.unlock();
     hideAll();
     tutorialModal?.classList.remove('hidden');
   });
 
   btnSettings?.addEventListener('click', () => {
+    game.audio.unlock();
     hideAll();
     settingsModal?.classList.remove('hidden');
   });

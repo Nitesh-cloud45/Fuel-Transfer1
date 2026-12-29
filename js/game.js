@@ -327,13 +327,13 @@ export class Game {
     const shipSpeed = Math.hypot(this.fuelShip.vx, this.fuelShip.vy);
 
     const wasDockingReady = this.isDockingReady;
-    // Docking & alignment detection
+    // Docking & alignment detection (forgiving, responsive window)
     this.isDockingReady =
       this._disconnectCooldown <= 0 &&
       bestReceiver !== null &&
-      bestDist < 72 &&
-      angleDiff < 0.65 &&
-      shipSpeed < 125;
+      bestDist < 86 &&
+      angleDiff < 0.85 &&
+      shipSpeed < 150;
 
     if (this.isDockingReady && !wasDockingReady) {
       this.audio.playDockChime();
