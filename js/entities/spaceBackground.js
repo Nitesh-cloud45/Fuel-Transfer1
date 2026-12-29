@@ -11,6 +11,39 @@ export class SpaceBackground {
     this.stars = this._createStars(160);
     this.dust = this._createDust(35);
     this.planets = this._createPlanets();
+    this._backdropCanvas = this._bakeBackdrop();
+  }
+
+  /**
+   * Pre-renders static gradient, nebulae, and planets to an offscreen canvas
+   * to eliminate per-frame gradient allocations and boost FPS on laptops.
+   */
+  _bakeBackdrop() {
+    const off = document.createElement('canvas');
+    off.width = this.width;
+    off.height = this.height;
+    const octx = off.getContext('2d');
+    if (!octx) return null;
+
+    // Deep space gradient
+    const bg = octx.createLinearGradient(0, 0, this.width, this.height);
+    bg.addColorStop(0, '#040814');
+    bg.addColorStop(0.5, '#0b1429');
+    bg.addColorStop(1, '#120d26');
+    octx.fillStyle = bg;
+    octx.fillRect(0, 0, this.width, this.height);
+
+    // Nebula clouds
+    this._drawNebula(octx, 260, 220, 340, 'rgba(56, 189, 248, 0.08)');
+    this._drawNebula(octx, 980, 440, 380, 'rgba(168, 85, 247, 0.09)');
+    this._drawNebula(octx, 640, 620, 290, 'rgba(245, 158, 11, 0.05)');
+
+    // Planets
+    for (const planet of this.planets) {
+      this._drawPlanet(octx, planet);
+    }
+
+    return off;
   }
 
   _createStars(count) {
@@ -94,18 +127,13 @@ export class SpaceBackground {
    * @param {number} elapsed Total elapsed time in seconds.
    */
   draw(ctx, elapsed) {
-    // Deep space gradient
-    const bg = ctx.createLinearGradient(0, 0, this.width, this.height);
-    bg.addColorStop(0, '#040814');
-    bg.addColorStop(0.5, '#0b1429');
-    bg.addColorStop(1, '#120d26');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, this.width, this.height);
-
-    // Nebula clouds
-    this._drawNebula(ctx, 260, 220, 340, 'rgba(56, 189, 248, 0.08)');
-    this._drawNebula(ctx, 980, 440, 380, 'rgba(168, 85, 247, 0.09)');
-    this._drawNebula(ctx, 640, 620, 290, 'rgba(245, 158, 11, 0.05)');
+    // Blit cached deep-space gradient, nebulae, and planets in one draw call
+    if (this._backdropCanvas) {
+      ctx.drawImage(this._backdropCanvas, 0, 0);
+    } else {
+      ctx.fillStyle = '#070d1e';
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
 
     // Stars
     for (const s of this.stars) {
@@ -118,18 +146,15 @@ export class SpaceBackground {
     }
     ctx.globalAlpha = 1;
 
-    // Planets
-    for (const planet of this.planets) {
-      this._drawPlanet(ctx, planet);
-    }
-
     // Drifting space dust
+    ctx.fillStyle = '#e2e8f0';
     for (const d of this.dust) {
-      ctx.fillStyle = `rgba(226, 232, 240, ${d.alpha})`;
+      ctx.globalAlpha = d.alpha;
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
   }
 
   _drawNebula(ctx, x, y, radius, color) {
