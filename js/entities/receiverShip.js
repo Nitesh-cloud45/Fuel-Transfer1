@@ -23,14 +23,46 @@ export class ReceiverShip {
   }
 
   /**
+   * Returns the world coordinates of the docking port beacon.
+   * @returns {{ x: number, y: number }}
+   */
+  getDockingPortPosition() {
+    return { x: this.x - 68, y: this.y };
+  }
+
+  /**
+   * Resets receiving ship state.
+   * @param {number} startingFuel
+   */
+  reset(startingFuel = 0.2) {
+    this.fuel = startingFuel;
+  }
+
+  /**
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} elapsed
+   * @param {boolean} [isDockingReady=false]
+   * @param {boolean} [isTransferring=false]
    */
-  draw(ctx, elapsed) {
+  draw(ctx, elapsed, isDockingReady = false, isTransferring = false) {
     const beacon = 0.45 + 0.55 * Math.sin(elapsed * 4.5);
 
     ctx.save();
     ctx.translate(this.x, this.y);
+
+    // Docking zone guide ring on the left side
+    const zoneColor = isTransferring
+      ? 'rgba(245, 158, 11, 0.7)'
+      : isDockingReady
+        ? 'rgba(34, 197, 94, 0.65)'
+        : 'rgba(56, 189, 248, 0.28)';
+    ctx.strokeStyle = zoneColor;
+    ctx.lineWidth = isDockingReady || isTransferring ? 2.5 : 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.arc(-68, 0, 52, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
 
     // Solar panels (top & bottom)
     this._drawSolarPanel(ctx, -18, -68, 36, 44);

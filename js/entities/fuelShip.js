@@ -18,6 +18,7 @@ export class FuelShip {
     this.angularVelocity = 0;
     this.radius = 48; // Approximate collision/boundary radius
     this.fuel = 1.0; // 0..1
+    this.stability = 1.0; // 0..1
 
     // Movement tuning
     this.thrustPower = 380; // px/s^2 forward acceleration
@@ -36,7 +37,38 @@ export class FuelShip {
   }
 
   /**
-   * Updates ship physics from input state.
+   * Returns the world coordinates of the front fuel transfer nozzle tip.
+   * @returns {{ x: number, y: number }}
+   */
+  getNozzlePosition() {
+    const offset = 76;
+    return {
+      x: this.x + Math.cos(this.angle) * offset,
+      y: this.y + Math.sin(this.angle) * offset,
+    };
+  }
+
+  /**
+   * Resets ship to starting state.
+   * @param {number} x
+   * @param {number} y
+   */
+  reset(x, y) {
+    this.x = x;
+    this.y = y;
+    this.vx = 0;
+    this.vy = 0;
+    this.angle = 0;
+    this.angularVelocity = 0;
+    this.fuel = 1.0;
+    this.stability = 1.0;
+    this.thrustingForward = false;
+    this.thrustingReverse = false;
+    this.turningLeft = false;
+    this.turningRight = false;
+  }
+
+  /**
    * @param {number} dt Delta time in seconds.
    * @param {import('../input.js').InputHandler} input
    */
